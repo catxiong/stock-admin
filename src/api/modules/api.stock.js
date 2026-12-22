@@ -70,6 +70,11 @@ export function getPriceChangeDistribution() {
   return service.get('/stock/stock/aShare/distribution')
 }
 
+// 获取大盘指数（沪指、深成指）实时行情
+export function getMarketIndex() {
+  return service.get('/stock/stock/market/index')
+}
+
 // 导出全股数据
 export function exportStocks(params) {
   return service.download('/stock/stock/aShare/export', params)

@@ -1,5 +1,20 @@
 <template>
   <div class="watchlist-page">
+    <!-- 大盘走势 -->
+    <div class="market-index-bar">
+      <div v-for="idx in marketIndices" :key="idx.code" class="market-index-item">
+        <span class="index-name">{{ idx.name }}</span>
+        <span class="index-point" :class="getChangeClass(idx.change)">{{ formatPrice(idx.currentPoint) }}</span>
+        <span class="index-change" :class="getChangeClass(idx.change)">
+          {{ idx.change > 0 ? '+' : '' }}{{ formatPrice(idx.change) }}
+        </span>
+        <span class="index-percent" :class="getChangeClass(idx.change)">
+          {{ idx.changePercent > 0 ? '+' : '' }}{{ formatPrice(idx.changePercent) }}%
+        </span>
+      </div>
+      <span class="index-tip">每 2 秒自动刷新</span>
+    </div>
+
     <el-card shadow="never">
       <template #header>
         <div class="card-header">
@@ -201,7 +216,7 @@
 </template>
 
 <script setup>
-import {getWatchlist, addWatchlist, removeWatchlist, updateWatchlistRemark, refreshWatchlist, exportWatchlist, updateWatchlistData} from '@/api/modules/api.stock'
+import {getWatchlist, addWatchlist, removeWatchlist, updateWatchlistRemark, refreshWatchlist, exportWatchlist, updateWatchlistData, getMarketIndex} from '@/api/modules/api.stock'
 import {useRouter} from 'vue-router'
 import {Refresh, Plus, TrendCharts, DataLine} from '@element-plus/icons-vue'
 import {formatPrice} from '@/utils/format'
@@ -220,6 +235,25 @@ const addFormRef = ref()
 const dataDialogVisible = ref(false)
 const tableMaxHeight = computed(() => window.innerHeight - 280)
 let autoTimer = null
+
+// 大盘指数（沪指、深成指）
+const marketIndices = ref([])
+let marketIndexTimer = null
+
+const getChangeClass = (change) => {
+  if (change > 0) return 'text-red'
+  if (change < 0) return 'text-green'
+  return ''
+}
+
+const fetchMarketIndex = async () => {
+  try {
+    const res = await getMarketIndex()
+    marketIndices.value = res.data || []
+  } catch (e) {
+    // ignore
+  }
+}
 
 const refreshInterval = ref(null)
 const intervalOptions = [
@@ -449,12 +483,65 @@ const handleExport = async () => {
   }
 }
 
-onMounted(() => fetchData())
-onActivated(() => fetchData())
-onUnmounted(() => stopAutoRefresh())
+onMounted(() => {
+  fetchData()
+  fetchMarketIndex()
+  marketIndexTimer = setInterval(fetchMarketIndex, 2000)
+})
+onActivated(() => {
+  fetchData()
+  fetchMarketIndex()
+})
+onUnmounted(() => {
+  stopAutoRefresh()
+  if (marketIndexTimer) {
+    clearInterval(marketIndexTimer)
+    marketIndexTimer = null
+  }
+})
 </script>
 
 <style lang="scss" scoped>
+.market-index-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 12px 20px;
+  margin-bottom: 16px;
+  background: #fff;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, .1);
+
+  .market-index-item {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+
+    .index-name {
+      font-size: 14px;
+      font-weight: bold;
+      color: #303133;
+    }
+
+    .index-point {
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    .index-change, .index-percent {
+      font-size: 14px;
+    }
+  }
+
+  .index-tip {
+    margin-left: auto;
+    font-size: 12px;
+    color: #909399;
+  }
+}
+
 .card-header {
   display: flex;
   align-items: center;
