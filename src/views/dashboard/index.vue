@@ -26,6 +26,8 @@
               <div class="up-down-stat">
                 <span class="up-stat">😊 涨 {{ upCount }} 家</span>
                 <span class="down-stat">😟 跌 {{ downCount }} 家</span>
+                <span class="flat-stat">😐 平 {{ flatCount }} 家</span>
+                <span class="no-quote-stat">无行情 {{ noQuoteCount }} 家</span>
               </div>
             </div>
           </template>
@@ -92,20 +94,20 @@ const router = useRouter()
 const chartRef = ref(null)
 let chartInstance = null
 
-// 涨跌幅区间边界（用于点击柱形时传参跳转）
+// 涨跌幅区间边界（与后端分布统计口径一致，用于点击柱形时传参跳转）
 const changeRanges = [
-  {min: null, max: -10},
-  {min: -10, max: -8},
-  {min: -8, max: -6},
-  {min: -6, max: -4},
-  {min: -4, max: -2},
-  {min: -2, max: 0},
-  {min: 0, max: 2},
+  {min: null, max: -10, maxInclusive: true},
+  {min: -10, max: -8, minInclusive: false, maxInclusive: true},
+  {min: -8, max: -6, minInclusive: false, maxInclusive: true},
+  {min: -6, max: -4, minInclusive: false, maxInclusive: true},
+  {min: -4, max: -2, minInclusive: false, maxInclusive: true},
+  {min: -2, max: 0, minInclusive: false},
+  {min: 0, max: 2, minInclusive: false},
   {min: 2, max: 4},
   {min: 4, max: 6},
   {min: 6, max: 8},
   {min: 8, max: 10},
-  {min: 10, max: null},
+  {min: 10, max: null, minInclusive: true},
 ]
 
 const statCards = ref([
@@ -125,6 +127,8 @@ const topSectors = ref([])
 const bottomSectors = ref([])
 const upCount = ref(0)
 const downCount = ref(0)
+const flatCount = ref(0)
+const noQuoteCount = ref(0)
 
 // 跳转到板块模块并按名称搜索
 const goSectorByName = (sectorName) => {
@@ -135,15 +139,15 @@ const goSectorByName = (sectorName) => {
 const goStockByChangeRange = (rangeIndex) => {
   const range = changeRanges[rangeIndex]
   if (!range) return
-  const query = {}
-  if (range.min !== null) query.minChange = range.min
-  if (range.max !== null) query.maxChange = range.max
-  // 第一个区间（≤-10%）：maxChange包含等于
-  if (rangeIndex === 0) query.maxChangeInclusive = true
-  // 第二个区间（-10%~-8%）：minChange不包含等于（因为-10%归第一个区间）
-  if (rangeIndex === 1) query.minChangeInclusive = false
-  // 最后一个区间（≥10%）：minChange包含等于
-  if (rangeIndex === 11) query.minChangeInclusive = true
+  const query = { stockType: 'stock' }
+  if (range.min !== null) {
+    query.minChange = range.min
+    query.minChangeInclusive = range.minInclusive !== false
+  }
+  if (range.max !== null) {
+    query.maxChange = range.max
+    query.maxChangeInclusive = range.maxInclusive === true
+  }
   // 分布图包含ST，跳转后也默认包含
   query.includeSt = true
   router.push({path: '/stock/list', query})
@@ -245,6 +249,8 @@ onMounted(async () => {
     const counts = distRes.data?.counts || []
     upCount.value = distRes.data?.upCount || 0
     downCount.value = distRes.data?.downCount || 0
+    flatCount.value = distRes.data?.flatCount || 0
+    noQuoteCount.value = distRes.data?.noQuoteCount || 0
     nextTick(() => renderChart(labels, counts))
 
     const allRes = await getSectorList({pageNum: 1, pageSize: 500, sectorType: 'industry'})
@@ -320,6 +326,8 @@ onBeforeUnmount(() => {
   font-weight: 600;
   .up-stat { color: #f56c6c; }
   .down-stat { color: #67c23a; }
+  .flat-stat { color: #909399; }
+  .no-quote-stat { color: #c0c4cc; }
 }
 
 .distribution-chart {

@@ -62,7 +62,7 @@
           :total="pagination.total"
           layout="total, sizes, prev, pager, next, jumper"
           @size-change="handleSearch"
-          @current-change="handleSearch"
+          @current-change="fetchData"
         />
       </div>
     </el-card>
